@@ -97,11 +97,12 @@ resource "aws_instance" "test" {
   #checkov:skip=CKV_AWS_126:Test fixture - detailed monitoring not required for testing
   #checkov:skip=CKV_AWS_135:Test fixture - EBS optimization not required for t3.micro test instances
   #checkov:skip=CKV_AWS_8:Test fixture - EBS encryption not required for ephemeral test instances
-  ami                    = data.aws_ami.amazon_linux.id
-  instance_type          = "t3.micro"
-  subnet_id              = var.subnet_id
-  vpc_security_group_ids = [aws_security_group.test_ec2.id]
-  iam_instance_profile   = aws_iam_instance_profile.test_ec2.name
+  ami                         = data.aws_ami.amazon_linux.id
+  instance_type               = "t3.micro"
+  subnet_id                   = var.subnet_id
+  vpc_security_group_ids      = [aws_security_group.test_ec2.id]
+  iam_instance_profile        = aws_iam_instance_profile.test_ec2.name
+  associate_public_ip_address = true
 
   user_data = <<-EOF
     #!/bin/bash
