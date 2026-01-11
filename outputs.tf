@@ -1,28 +1,38 @@
-# RDS Outputs
+# Aurora Cluster Outputs
 
-output "db_instance_id" {
-  description = "ID of the RDS instance"
-  value       = module.rds.db_instance_id
+output "cluster_id" {
+  description = "ID of the Aurora cluster"
+  value       = module.rds.cluster_id
 }
 
-output "db_instance_arn" {
-  description = "ARN of the RDS instance"
-  value       = module.rds.db_instance_arn
+output "cluster_arn" {
+  description = "ARN of the Aurora cluster"
+  value       = module.rds.cluster_arn
 }
 
-output "db_instance_endpoint" {
-  description = "Endpoint of the RDS instance"
-  value       = module.rds.db_instance_endpoint
+output "cluster_identifier" {
+  description = "Identifier of the Aurora cluster"
+  value       = module.rds.cluster_identifier
 }
 
-output "db_instance_address" {
-  description = "Address of the RDS instance"
-  value       = module.rds.db_instance_address
+output "cluster_resource_id" {
+  description = "Resource ID of the Aurora cluster (used for IAM auth policies)"
+  value       = module.rds.cluster_resource_id
 }
 
-output "db_instance_port" {
-  description = "Port of the RDS instance"
-  value       = module.rds.db_instance_port
+output "cluster_endpoint" {
+  description = "Writer endpoint for the Aurora cluster"
+  value       = module.rds.cluster_endpoint
+}
+
+output "cluster_reader_endpoint" {
+  description = "Reader endpoint for the Aurora cluster"
+  value       = module.rds.cluster_reader_endpoint
+}
+
+output "cluster_port" {
+  description = "Port of the Aurora cluster"
+  value       = module.rds.cluster_port
 }
 
 output "db_name" {
@@ -30,15 +40,31 @@ output "db_name" {
   value       = module.rds.db_name
 }
 
-output "db_security_group_id" {
-  description = "ID of the RDS security group"
-  value       = module.rds.db_security_group_id
+# Instance Outputs
+
+output "instance_ids" {
+  description = "IDs of the Aurora instances"
+  value       = module.rds.instance_ids
+}
+
+output "instance_endpoints" {
+  description = "Endpoints of the Aurora instances"
+  value       = module.rds.instance_endpoints
+}
+
+# Security Outputs
+
+output "security_group_id" {
+  description = "ID of the Aurora security group"
+  value       = module.rds.security_group_id
 }
 
 output "db_subnet_group_name" {
   description = "Name of the DB subnet group"
   value       = module.rds.db_subnet_group_name
 }
+
+# Secrets Manager Outputs
 
 output "db_secret_arn" {
   description = "ARN of the Secrets Manager secret containing DB credentials"
@@ -48,4 +74,11 @@ output "db_secret_arn" {
 output "db_secret_name" {
   description = "Name of the Secrets Manager secret containing DB credentials"
   value       = module.rds.db_secret_name
+}
+
+# Monitoring Outputs
+
+output "monitoring_role_arn" {
+  description = "ARN of the IAM role for enhanced monitoring"
+  value       = module.rds.monitoring_role_arn
 }

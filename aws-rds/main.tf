@@ -1,7 +1,7 @@
-# Security Group for RDS
+# Security Group for Aurora
 resource "aws_security_group" "rds" {
-  name        = "${var.project_name}-rds-sg"
-  description = "Security group for RDS instance"
+  name        = "${var.project_name}-aurora-sg"
+  description = "Security group for Aurora PostgreSQL cluster"
   vpc_id      = var.vpc_id
 
   ingress {
@@ -21,7 +21,7 @@ resource "aws_security_group" "rds" {
 
   tags = merge(
     {
-      Name        = "${var.project_name}-rds-sg"
+      Name        = "${var.project_name}-aurora-sg"
       Environment = var.environment
     },
     var.tags
@@ -43,7 +43,7 @@ resource "aws_db_subnet_group" "main" {
   )
 }
 
-# Random password for RDS
+# Random password for Aurora
 resource "random_password" "db_password" {
   length  = 32
   special = false
@@ -51,8 +51,8 @@ resource "random_password" "db_password" {
 
 # Store password in Secrets Manager
 resource "aws_secretsmanager_secret" "db_password" {
-  name        = "${var.project_name}/rds/master-password"
-  description = "Master password for ${var.project_name} RDS instance"
+  name        = "${var.project_name}/aurora/master-password"
+  description = "Master password for ${var.project_name} Aurora cluster"
 
   tags = merge(
     {
@@ -67,40 +67,70 @@ resource "aws_secretsmanager_secret_version" "db_password" {
   secret_string = jsonencode({
     username = var.db_username
     password = random_password.db_password.result
-    host     = aws_db_instance.main.address
-    port     = aws_db_instance.main.port
+    host     = aws_rds_cluster.main.endpoint
+    port     = aws_rds_cluster.main.port
     dbname   = var.db_name
   })
 }
 
-# RDS Instance
-resource "aws_db_instance" "main" {
-  identifier     = var.identifier != "" ? var.identifier : "${var.project_name}-db"
-  engine         = "postgres"
-  engine_version = var.db_engine_version
-  instance_class = var.db_instance_class
-
-  allocated_storage     = var.db_allocated_storage
-  max_allocated_storage = var.db_max_allocated_storage
-  storage_type          = var.storage_type
-  storage_encrypted     = true
-
-  db_name  = var.db_name
-  username = var.db_username
-  password = random_password.db_password.result
+# Aurora PostgreSQL Cluster
+resource "aws_rds_cluster" "main" {
+  cluster_identifier = var.cluster_identifier != "" ? var.cluster_identifier : "${var.project_name}-cluster"
+  engine             = "aurora-postgresql"
+  engine_mode        = var.engine_mode
+  engine_version     = var.db_engine_version
+  database_name      = var.db_name
+  master_username    = var.db_username
+  master_password    = random_password.db_password.result
 
   db_subnet_group_name   = aws_db_subnet_group.main.name
   vpc_security_group_ids = [aws_security_group.rds.id]
 
-  multi_az                  = var.multi_az
-  publicly_accessible       = false
-  deletion_protection       = var.deletion_protection
-  skip_final_snapshot       = var.skip_final_snapshot
-  final_snapshot_identifier = var.skip_final_snapshot ? null : "${var.project_name}-db-final-snapshot"
+  iam_database_authentication_enabled = var.iam_database_authentication_enabled
+
+  storage_encrypted = true
+  kms_key_id        = var.kms_key_id
 
   backup_retention_period = var.backup_retention_period
-  backup_window           = var.backup_window
-  maintenance_window      = var.maintenance_window
+  preferred_backup_window = var.backup_window
+
+  preferred_maintenance_window = var.maintenance_window
+
+  deletion_protection = var.deletion_protection
+  skip_final_snapshot = var.skip_final_snapshot
+  final_snapshot_identifier = var.skip_final_snapshot ? null : "${var.project_name}-cluster-final-snapshot"
+
+  enabled_cloudwatch_logs_exports = var.enabled_cloudwatch_logs_exports
+
+  dynamic "serverlessv2_scaling_configuration" {
+    for_each = var.engine_mode == "provisioned" && var.serverless_v2 ? [1] : []
+    content {
+      min_capacity = var.serverless_v2_min_capacity
+      max_capacity = var.serverless_v2_max_capacity
+    }
+  }
+
+  tags = merge(
+    {
+      Name        = var.cluster_identifier != "" ? var.cluster_identifier : "${var.project_name}-cluster"
+      Environment = var.environment
+    },
+    var.tags
+  )
+}
+
+# Aurora PostgreSQL Cluster Instances
+resource "aws_rds_cluster_instance" "main" {
+  count = var.instance_count
+
+  identifier         = "${var.project_name}-instance-${count.index + 1}"
+  cluster_identifier = aws_rds_cluster.main.id
+  instance_class     = var.serverless_v2 ? "db.serverless" : var.db_instance_class
+  engine             = aws_rds_cluster.main.engine
+  engine_version     = aws_rds_cluster.main.engine_version
+
+  db_subnet_group_name = aws_db_subnet_group.main.name
+  publicly_accessible  = false
 
   performance_insights_enabled = var.performance_insights_enabled
   monitoring_interval          = var.monitoring_interval
@@ -108,7 +138,7 @@ resource "aws_db_instance" "main" {
 
   tags = merge(
     {
-      Name        = var.identifier != "" ? var.identifier : "${var.project_name}-db"
+      Name        = "${var.project_name}-instance-${count.index + 1}"
       Environment = var.environment
     },
     var.tags
@@ -118,7 +148,7 @@ resource "aws_db_instance" "main" {
 # IAM Role for Enhanced Monitoring
 resource "aws_iam_role" "rds_monitoring" {
   count = var.monitoring_interval > 0 ? 1 : 0
-  name  = "${var.project_name}-rds-monitoring-role"
+  name  = "${var.project_name}-aurora-monitoring-role"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"

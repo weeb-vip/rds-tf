@@ -1,7 +1,7 @@
 # Required Variables
 
 variable "vpc_id" {
-  description = "ID of the VPC where RDS will be deployed"
+  description = "ID of the VPC where Aurora will be deployed"
   type        = string
 }
 
@@ -11,7 +11,7 @@ variable "subnet_ids" {
 }
 
 variable "allowed_cidr_blocks" {
-  description = "List of CIDR blocks allowed to access the RDS instance"
+  description = "List of CIDR blocks allowed to access the Aurora cluster"
   type        = list(string)
 }
 
@@ -28,8 +28,8 @@ variable "environment" {
   default     = "production"
 }
 
-variable "identifier" {
-  description = "RDS instance identifier. If empty, defaults to project_name-db"
+variable "cluster_identifier" {
+  description = "Aurora cluster identifier. If empty, defaults to project_name-cluster"
   type        = string
   default     = ""
 }
@@ -48,44 +48,73 @@ variable "db_username" {
 }
 
 variable "db_instance_class" {
-  description = "Instance class for the RDS instance"
+  description = "Instance class for Aurora instances (ignored if serverless_v2 is true)"
   type        = string
-  default     = "db.t3.micro"
+  default     = "db.r6g.large"
 }
 
 variable "db_engine_version" {
-  description = "PostgreSQL engine version"
+  description = "Aurora PostgreSQL engine version"
   type        = string
-  default     = "17.4"
+  default     = "16.4"
 }
 
-# Storage Configuration
-
-variable "db_allocated_storage" {
-  description = "Allocated storage in GB"
+variable "instance_count" {
+  description = "Number of Aurora instances to create"
   type        = number
-  default     = 20
+  default     = 1
 }
 
-variable "db_max_allocated_storage" {
-  description = "Maximum allocated storage in GB for autoscaling"
-  type        = number
-  default     = 100
-}
+# Engine Mode
 
-variable "storage_type" {
-  description = "Storage type (gp2, gp3, io1)"
+variable "engine_mode" {
+  description = "Engine mode for Aurora (provisioned or serverless)"
   type        = string
-  default     = "gp3"
+  default     = "provisioned"
+
+  validation {
+    condition     = contains(["provisioned", "serverless"], var.engine_mode)
+    error_message = "Engine mode must be 'provisioned' or 'serverless'."
+  }
 }
 
-# High Availability and Backup
+# Serverless V2 Configuration
 
-variable "multi_az" {
-  description = "Enable Multi-AZ deployment"
+variable "serverless_v2" {
+  description = "Enable Aurora Serverless v2 (requires engine_mode = provisioned)"
   type        = bool
   default     = false
 }
+
+variable "serverless_v2_min_capacity" {
+  description = "Minimum capacity for Serverless v2 (0.5 to 128 in 0.5 increments)"
+  type        = number
+  default     = 0.5
+}
+
+variable "serverless_v2_max_capacity" {
+  description = "Maximum capacity for Serverless v2 (0.5 to 128 in 0.5 increments)"
+  type        = number
+  default     = 16
+}
+
+# Authentication
+
+variable "iam_database_authentication_enabled" {
+  description = "Enable IAM database authentication"
+  type        = bool
+  default     = true
+}
+
+# Encryption
+
+variable "kms_key_id" {
+  description = "KMS key ID for encryption. If null, uses default AWS managed key"
+  type        = string
+  default     = null
+}
+
+# High Availability and Backup
 
 variable "deletion_protection" {
   description = "Enable deletion protection"
@@ -94,7 +123,7 @@ variable "deletion_protection" {
 }
 
 variable "skip_final_snapshot" {
-  description = "Skip final snapshot when destroying the database"
+  description = "Skip final snapshot when destroying the cluster"
   type        = bool
   default     = false
 }
@@ -115,6 +144,14 @@ variable "maintenance_window" {
   description = "Weekly time range for maintenance (UTC)"
   type        = string
   default     = "Mon:04:00-Mon:05:00"
+}
+
+# Logging
+
+variable "enabled_cloudwatch_logs_exports" {
+  description = "List of log types to export to CloudWatch"
+  type        = list(string)
+  default     = ["postgresql"]
 }
 
 # Monitoring
