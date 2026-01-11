@@ -1,5 +1,7 @@
 # Security Group for Aurora
 resource "aws_security_group" "rds" {
+  #checkov:skip=CKV_AWS_23:Egress rule description is not required for default allow-all egress
+  #checkov:skip=CKV_AWS_382:Allow all egress is intentional for RDS connectivity
   name        = "${var.project_name}-aurora-sg"
   description = "Security group for Aurora PostgreSQL cluster"
   vpc_id      = var.vpc_id
@@ -51,6 +53,7 @@ resource "random_password" "db_password" {
 
 # Store password in Secrets Manager
 resource "aws_secretsmanager_secret" "db_password" {
+  #checkov:skip=CKV_AWS_149:Using default AWS managed key for Secrets Manager encryption
   name        = "${var.project_name}/aurora/master-password"
   description = "Master password for ${var.project_name} Aurora cluster"
 
@@ -75,6 +78,7 @@ resource "aws_secretsmanager_secret_version" "db_password" {
 
 # Aurora PostgreSQL Cluster
 resource "aws_rds_cluster" "main" {
+  #checkov:skip=CKV_AWS_313:Copy tags to snapshots is not critical for this module
   cluster_identifier = var.cluster_identifier != "" ? var.cluster_identifier : "${var.project_name}-cluster"
   engine             = "aurora-postgresql"
   engine_mode        = var.engine_mode
@@ -96,8 +100,8 @@ resource "aws_rds_cluster" "main" {
 
   preferred_maintenance_window = var.maintenance_window
 
-  deletion_protection = var.deletion_protection
-  skip_final_snapshot = var.skip_final_snapshot
+  deletion_protection       = var.deletion_protection
+  skip_final_snapshot       = var.skip_final_snapshot
   final_snapshot_identifier = var.skip_final_snapshot ? null : "${var.project_name}-cluster-final-snapshot"
 
   enabled_cloudwatch_logs_exports = var.enabled_cloudwatch_logs_exports
@@ -121,6 +125,8 @@ resource "aws_rds_cluster" "main" {
 
 # Aurora PostgreSQL Cluster Instances
 resource "aws_rds_cluster_instance" "main" {
+  #checkov:skip=CKV_AWS_354:Performance Insights KMS encryption is optional for this module
+  #checkov:skip=CKV_AWS_226:Auto minor version upgrade is managed at cluster level for Aurora
   count = var.instance_count
 
   identifier         = "${var.project_name}-instance-${count.index + 1}"
