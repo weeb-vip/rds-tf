@@ -1,7 +1,27 @@
-# Example usage of the aws-rds module (Aurora PostgreSQL)
-# This configuration demonstrates how to use the module with an existing VPC
+# =============================================================================
+# Example Usage of AWS RDS PostgreSQL Module
+# =============================================================================
+#
+# This module creates a standard RDS PostgreSQL instance. The "development"
+# example below uses db.t3.micro which is AWS Free Tier eligible:
+# - 750 hours per month of db.t3.micro
+# - 20 GB of General Purpose (SSD) storage
+# - 20 GB of backup storage
+# =============================================================================
 
-module "rds" {
+# -----------------------------------------------------------------------------
+# Example 1: Production-Ready Configuration
+# -----------------------------------------------------------------------------
+# - Multi-AZ deployment for high availability
+# - Larger instance class for better performance
+# - Enhanced monitoring enabled
+# - Deletion protection enabled
+# - 7-day backup retention
+# - IAM authentication enabled
+# - Storage autoscaling enabled
+# -----------------------------------------------------------------------------
+
+module "rds_production" {
   source = "./aws-rds"
 
   # Required - VPC configuration
@@ -10,43 +30,100 @@ module "rds" {
   allowed_cidr_blocks = var.allowed_cidr_blocks
 
   # Naming
-  project_name       = var.project_name
-  environment        = var.environment
-  cluster_identifier = var.cluster_identifier
+  project_name = "myapp-prod"
+  environment  = "production"
 
   # Database configuration
-  db_name           = var.db_name
-  db_username       = var.db_username
-  db_instance_class = var.db_instance_class
-  db_engine_version = var.db_engine_version
-  instance_count    = var.instance_count
+  db_name           = "myappdb"
+  db_username       = "dbadmin"
+  db_instance_class = "db.t3.medium" # 2 vCPU, 4 GB RAM
+  db_engine_version = "16.4"
 
-  # Engine mode and serverless
-  engine_mode                = var.engine_mode
-  serverless_v2              = var.serverless_v2
-  serverless_v2_min_capacity = var.serverless_v2_min_capacity
-  serverless_v2_max_capacity = var.serverless_v2_max_capacity
+  # Storage
+  allocated_storage     = 100
+  max_allocated_storage = 500 # Enable autoscaling up to 500 GB
+  storage_type          = "gp3"
+
+  # High availability
+  multi_az = true
 
   # Authentication
-  iam_database_authentication_enabled = var.iam_database_authentication_enabled
+  iam_database_authentication_enabled = true
 
-  # Encryption
-  kms_key_id = var.kms_key_id
-
-  # High availability and backup
-  deletion_protection     = var.deletion_protection
-  skip_final_snapshot     = var.skip_final_snapshot
-  backup_retention_period = var.backup_retention_period
-  backup_window           = var.backup_window
-  maintenance_window      = var.maintenance_window
-
-  # Logging
-  enabled_cloudwatch_logs_exports = var.enabled_cloudwatch_logs_exports
+  # Backup and protection
+  deletion_protection     = true
+  skip_final_snapshot     = false
+  backup_retention_period = 7
+  backup_window           = "03:00-04:00"
+  maintenance_window      = "Mon:04:00-Mon:05:00"
 
   # Monitoring
-  performance_insights_enabled = var.performance_insights_enabled
-  monitoring_interval          = var.monitoring_interval
+  performance_insights_enabled = true
+  monitoring_interval          = 60 # Enhanced monitoring every 60 seconds
 
-  # Tags
-  tags = var.tags
+  # Logging
+  enabled_cloudwatch_logs_exports = ["postgresql"]
+
+  tags = {
+    Team       = "platform"
+    CostCenter = "engineering"
+  }
+}
+
+# -----------------------------------------------------------------------------
+# Example 2: Development / Free Tier Configuration
+# -----------------------------------------------------------------------------
+# - db.t3.micro instance (Free Tier eligible)
+# - 20 GB storage (Free Tier limit)
+# - Single-AZ (no Multi-AZ to stay in free tier)
+# - Minimal monitoring to reduce costs
+# - No deletion protection (easier cleanup)
+# - Estimated cost: $0/month within Free Tier limits
+# -----------------------------------------------------------------------------
+
+module "rds_development" {
+  source = "./aws-rds"
+
+  # Required - VPC configuration
+  vpc_id              = var.vpc_id
+  subnet_ids          = var.subnet_ids
+  allowed_cidr_blocks = var.allowed_cidr_blocks
+
+  # Naming
+  project_name = "myapp-dev"
+  environment  = "development"
+
+  # Database configuration
+  db_name           = "myappdb"
+  db_username       = "dbadmin"
+  db_instance_class = "db.t3.micro" # Free Tier eligible
+  db_engine_version = "16.4"
+
+  # Storage - Free Tier limits
+  allocated_storage     = 20 # Free Tier: 20 GB
+  max_allocated_storage = 0  # Disable autoscaling to stay in free tier
+  storage_type          = "gp2"
+
+  # Single-AZ to stay in free tier
+  multi_az = false
+
+  # Authentication
+  iam_database_authentication_enabled = true
+
+  # Development settings - easier cleanup
+  deletion_protection     = false
+  skip_final_snapshot     = true
+  backup_retention_period = 1
+
+  # Disable monitoring (not available on t3.micro, and reduces costs)
+  performance_insights_enabled = false
+  monitoring_interval          = 0
+
+  # Disable logging to reduce costs
+  enabled_cloudwatch_logs_exports = []
+
+  tags = {
+    Team        = "platform"
+    Environment = "dev"
+  }
 }

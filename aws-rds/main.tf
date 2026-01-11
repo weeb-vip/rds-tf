@@ -1,9 +1,9 @@
-# Security Group for Aurora
+# Security Group for RDS
 resource "aws_security_group" "rds" {
   #checkov:skip=CKV_AWS_23:Egress rule description is not required for default allow-all egress
   #checkov:skip=CKV_AWS_382:Allow all egress is intentional for RDS connectivity
-  name        = "${var.project_name}-aurora-sg"
-  description = "Security group for Aurora PostgreSQL cluster"
+  name        = "${var.project_name}-rds-sg"
+  description = "Security group for RDS PostgreSQL instance"
   vpc_id      = var.vpc_id
 
   ingress {
@@ -23,7 +23,7 @@ resource "aws_security_group" "rds" {
 
   tags = merge(
     {
-      Name        = "${var.project_name}-aurora-sg"
+      Name        = "${var.project_name}-rds-sg"
       Environment = var.environment
     },
     var.tags
@@ -45,7 +45,7 @@ resource "aws_db_subnet_group" "main" {
   )
 }
 
-# Random password for Aurora
+# Random password for RDS
 resource "random_password" "db_password" {
   length  = 32
   special = false
@@ -54,8 +54,8 @@ resource "random_password" "db_password" {
 # Store password in Secrets Manager
 resource "aws_secretsmanager_secret" "db_password" {
   #checkov:skip=CKV_AWS_149:Using default AWS managed key for Secrets Manager encryption
-  name        = "${var.project_name}/aurora/master-password"
-  description = "Master password for ${var.project_name} Aurora cluster"
+  name        = "${var.project_name}/rds/master-password"
+  description = "Master password for ${var.project_name} RDS instance"
 
   tags = merge(
     {
@@ -70,81 +70,64 @@ resource "aws_secretsmanager_secret_version" "db_password" {
   secret_string = jsonencode({
     username = var.db_username
     password = random_password.db_password.result
-    host     = aws_rds_cluster.main.endpoint
-    port     = aws_rds_cluster.main.port
+    host     = aws_db_instance.main.address
+    port     = aws_db_instance.main.port
     dbname   = var.db_name
   })
 }
 
-# Aurora PostgreSQL Cluster
-resource "aws_rds_cluster" "main" {
-  #checkov:skip=CKV_AWS_313:Copy tags to snapshots is not critical for this module
-  cluster_identifier = var.cluster_identifier != "" ? var.cluster_identifier : "${var.project_name}-cluster"
-  engine             = "aurora-postgresql"
-  engine_mode        = var.engine_mode
-  engine_version     = var.db_engine_version
-  database_name      = var.db_name
-  master_username    = var.db_username
-  master_password    = random_password.db_password.result
+# RDS PostgreSQL Instance
+resource "aws_db_instance" "main" {
+  #checkov:skip=CKV_AWS_354:Performance Insights KMS encryption is optional for this module
+  #checkov:skip=CKV_AWS_226:Auto minor version upgrade is configurable
+  #checkov:skip=CKV_AWS_161:IAM auth is configurable via variable
+  #checkov:skip=CKV_AWS_157:Multi-AZ is configurable via variable
+  #checkov:skip=CKV_AWS_118:Enhanced monitoring is configurable via variable
+  identifier = var.db_identifier != "" ? var.db_identifier : "${var.project_name}-db"
+
+  engine         = "postgres"
+  engine_version = var.db_engine_version
+  instance_class = var.db_instance_class
+
+  allocated_storage     = var.allocated_storage
+  max_allocated_storage = var.max_allocated_storage
+  storage_type          = var.storage_type
+  storage_encrypted     = true
+  kms_key_id            = var.kms_key_id
+
+  db_name  = var.db_name
+  username = var.db_username
+  password = random_password.db_password.result
+  port     = 5432
 
   db_subnet_group_name   = aws_db_subnet_group.main.name
   vpc_security_group_ids = [aws_security_group.rds.id]
+  publicly_accessible    = false
+
+  multi_az = var.multi_az
 
   iam_database_authentication_enabled = var.iam_database_authentication_enabled
 
-  storage_encrypted = true
-  kms_key_id        = var.kms_key_id
-
-  backup_retention_period = var.backup_retention_period
-  preferred_backup_window = var.backup_window
-
-  preferred_maintenance_window = var.maintenance_window
-
-  deletion_protection       = var.deletion_protection
+  backup_retention_period   = var.backup_retention_period
+  backup_window             = var.backup_window
+  maintenance_window        = var.maintenance_window
+  copy_tags_to_snapshot     = true
+  delete_automated_backups  = true
+  final_snapshot_identifier = var.skip_final_snapshot ? null : "${var.project_name}-db-final-snapshot"
   skip_final_snapshot       = var.skip_final_snapshot
-  final_snapshot_identifier = var.skip_final_snapshot ? null : "${var.project_name}-cluster-final-snapshot"
+  deletion_protection       = var.deletion_protection
 
-  enabled_cloudwatch_logs_exports = var.enabled_cloudwatch_logs_exports
-
-  dynamic "serverlessv2_scaling_configuration" {
-    for_each = var.engine_mode == "provisioned" && var.serverless_v2 ? [1] : []
-    content {
-      min_capacity = var.serverless_v2_min_capacity
-      max_capacity = var.serverless_v2_max_capacity
-    }
-  }
-
-  tags = merge(
-    {
-      Name        = var.cluster_identifier != "" ? var.cluster_identifier : "${var.project_name}-cluster"
-      Environment = var.environment
-    },
-    var.tags
-  )
-}
-
-# Aurora PostgreSQL Cluster Instances
-resource "aws_rds_cluster_instance" "main" {
-  #checkov:skip=CKV_AWS_354:Performance Insights KMS encryption is optional for this module
-  #checkov:skip=CKV_AWS_226:Auto minor version upgrade is managed at cluster level for Aurora
-  count = var.instance_count
-
-  identifier         = "${var.project_name}-instance-${count.index + 1}"
-  cluster_identifier = aws_rds_cluster.main.id
-  instance_class     = var.serverless_v2 ? "db.serverless" : var.db_instance_class
-  engine             = aws_rds_cluster.main.engine
-  engine_version     = aws_rds_cluster.main.engine_version
-
-  db_subnet_group_name = aws_db_subnet_group.main.name
-  publicly_accessible  = false
+  auto_minor_version_upgrade = var.auto_minor_version_upgrade
 
   performance_insights_enabled = var.performance_insights_enabled
   monitoring_interval          = var.monitoring_interval
   monitoring_role_arn          = var.monitoring_interval > 0 ? aws_iam_role.rds_monitoring[0].arn : null
 
+  enabled_cloudwatch_logs_exports = var.enabled_cloudwatch_logs_exports
+
   tags = merge(
     {
-      Name        = "${var.project_name}-instance-${count.index + 1}"
+      Name        = var.db_identifier != "" ? var.db_identifier : "${var.project_name}-db"
       Environment = var.environment
     },
     var.tags
@@ -154,7 +137,7 @@ resource "aws_rds_cluster_instance" "main" {
 # IAM Role for Enhanced Monitoring
 resource "aws_iam_role" "rds_monitoring" {
   count = var.monitoring_interval > 0 ? 1 : 0
-  name  = "${var.project_name}-aurora-monitoring-role"
+  name  = "${var.project_name}-rds-monitoring-role"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"

@@ -1,7 +1,7 @@
 # Required Variables
 
 variable "vpc_id" {
-  description = "ID of the VPC where Aurora will be deployed"
+  description = "ID of the VPC where RDS will be deployed"
   type        = string
 }
 
@@ -11,7 +11,7 @@ variable "subnet_ids" {
 }
 
 variable "allowed_cidr_blocks" {
-  description = "List of CIDR blocks allowed to access the Aurora cluster"
+  description = "List of CIDR blocks allowed to access the RDS instance"
   type        = list(string)
 }
 
@@ -28,8 +28,8 @@ variable "environment" {
   default     = "production"
 }
 
-variable "cluster_identifier" {
-  description = "Aurora cluster identifier. If empty, defaults to project_name-cluster"
+variable "db_identifier" {
+  description = "RDS instance identifier. If empty, defaults to project_name-db"
   type        = string
   default     = ""
 }
@@ -48,54 +48,43 @@ variable "db_username" {
 }
 
 variable "db_instance_class" {
-  description = "Instance class for Aurora instances (ignored if serverless_v2 is true)"
+  description = "Instance class for RDS instance (use db.t3.micro for free tier)"
   type        = string
-  default     = "db.r6g.large"
+  default     = "db.t3.micro"
 }
 
 variable "db_engine_version" {
-  description = "Aurora PostgreSQL engine version"
+  description = "PostgreSQL engine version"
   type        = string
   default     = "16.4"
 }
 
-variable "instance_count" {
-  description = "Number of Aurora instances to create"
+# Storage Configuration
+
+variable "allocated_storage" {
+  description = "Allocated storage in GB (20 GB is free tier eligible)"
   type        = number
-  default     = 1
+  default     = 20
 }
 
-# Engine Mode
+variable "max_allocated_storage" {
+  description = "Maximum storage in GB for autoscaling (0 to disable)"
+  type        = number
+  default     = 0
+}
 
-variable "engine_mode" {
-  description = "Engine mode for Aurora (provisioned or serverless)"
+variable "storage_type" {
+  description = "Storage type (gp2, gp3, io1, io2)"
   type        = string
-  default     = "provisioned"
-
-  validation {
-    condition     = contains(["provisioned", "serverless"], var.engine_mode)
-    error_message = "Engine mode must be 'provisioned' or 'serverless'."
-  }
+  default     = "gp2"
 }
 
-# Serverless V2 Configuration
+# High Availability
 
-variable "serverless_v2" {
-  description = "Enable Aurora Serverless v2 (requires engine_mode = provisioned)"
+variable "multi_az" {
+  description = "Enable Multi-AZ deployment for high availability"
   type        = bool
   default     = false
-}
-
-variable "serverless_v2_min_capacity" {
-  description = "Minimum capacity for Serverless v2 (0.5 to 128 in 0.5 increments)"
-  type        = number
-  default     = 0.5
-}
-
-variable "serverless_v2_max_capacity" {
-  description = "Maximum capacity for Serverless v2 (0.5 to 128 in 0.5 increments)"
-  type        = number
-  default     = 16
 }
 
 # Authentication
@@ -114,7 +103,7 @@ variable "kms_key_id" {
   default     = null
 }
 
-# High Availability and Backup
+# Backup and Maintenance
 
 variable "deletion_protection" {
   description = "Enable deletion protection"
@@ -123,13 +112,13 @@ variable "deletion_protection" {
 }
 
 variable "skip_final_snapshot" {
-  description = "Skip final snapshot when destroying the cluster"
+  description = "Skip final snapshot when destroying the instance"
   type        = bool
   default     = false
 }
 
 variable "backup_retention_period" {
-  description = "Number of days to retain backups"
+  description = "Number of days to retain backups (0 to disable)"
   type        = number
   default     = 7
 }
@@ -146,10 +135,16 @@ variable "maintenance_window" {
   default     = "Mon:04:00-Mon:05:00"
 }
 
+variable "auto_minor_version_upgrade" {
+  description = "Enable automatic minor version upgrades"
+  type        = bool
+  default     = true
+}
+
 # Logging
 
 variable "enabled_cloudwatch_logs_exports" {
-  description = "List of log types to export to CloudWatch"
+  description = "List of log types to export to CloudWatch (postgresql, upgrade)"
   type        = list(string)
   default     = ["postgresql"]
 }
@@ -157,15 +152,15 @@ variable "enabled_cloudwatch_logs_exports" {
 # Monitoring
 
 variable "performance_insights_enabled" {
-  description = "Enable Performance Insights"
+  description = "Enable Performance Insights (not available on db.t2/t3.micro)"
   type        = bool
-  default     = true
+  default     = false
 }
 
 variable "monitoring_interval" {
   description = "Enhanced monitoring interval in seconds (0 to disable)"
   type        = number
-  default     = 60
+  default     = 0
 }
 
 # Tags

@@ -1,84 +1,137 @@
-# Aurora Cluster Outputs
+# =============================================================================
+# RDS Instance Outputs - Production Environment
+# =============================================================================
 
-output "cluster_id" {
-  description = "ID of the Aurora cluster"
-  value       = module.rds.cluster_id
+output "production_db_instance_id" {
+  description = "ID of the production RDS instance"
+  value       = module.rds_production.db_instance_id
 }
 
-output "cluster_arn" {
-  description = "ARN of the Aurora cluster"
-  value       = module.rds.cluster_arn
+output "production_db_instance_arn" {
+  description = "ARN of the production RDS instance"
+  value       = module.rds_production.db_instance_arn
 }
 
-output "cluster_identifier" {
-  description = "Identifier of the Aurora cluster"
-  value       = module.rds.cluster_identifier
+output "production_db_instance_identifier" {
+  description = "Identifier of the production RDS instance"
+  value       = module.rds_production.db_instance_identifier
 }
 
-output "cluster_resource_id" {
-  description = "Resource ID of the Aurora cluster (used for IAM auth policies)"
-  value       = module.rds.cluster_resource_id
+output "production_db_instance_resource_id" {
+  description = "Resource ID of the production RDS instance (used for IAM auth policies)"
+  value       = module.rds_production.db_instance_resource_id
 }
 
-output "cluster_endpoint" {
-  description = "Writer endpoint for the Aurora cluster"
-  value       = module.rds.cluster_endpoint
+output "production_db_instance_endpoint" {
+  description = "Connection endpoint for the production RDS instance"
+  value       = module.rds_production.db_instance_endpoint
 }
 
-output "cluster_reader_endpoint" {
-  description = "Reader endpoint for the Aurora cluster"
-  value       = module.rds.cluster_reader_endpoint
+output "production_db_instance_address" {
+  description = "Hostname of the production RDS instance"
+  value       = module.rds_production.db_instance_address
 }
 
-output "cluster_port" {
-  description = "Port of the Aurora cluster"
-  value       = module.rds.cluster_port
+output "production_db_instance_port" {
+  description = "Port of the production RDS instance"
+  value       = module.rds_production.db_instance_port
 }
 
-output "db_name" {
-  description = "Name of the database"
-  value       = module.rds.db_name
+output "production_db_name" {
+  description = "Name of the production database"
+  value       = module.rds_production.db_name
 }
 
-# Instance Outputs
-
-output "instance_ids" {
-  description = "IDs of the Aurora instances"
-  value       = module.rds.instance_ids
+output "production_security_group_id" {
+  description = "ID of the production RDS security group"
+  value       = module.rds_production.security_group_id
 }
 
-output "instance_endpoints" {
-  description = "Endpoints of the Aurora instances"
-  value       = module.rds.instance_endpoints
+output "production_db_subnet_group_name" {
+  description = "Name of the production DB subnet group"
+  value       = module.rds_production.db_subnet_group_name
 }
 
-# Security Outputs
-
-output "security_group_id" {
-  description = "ID of the Aurora security group"
-  value       = module.rds.security_group_id
+output "production_db_secret_arn" {
+  description = "ARN of the Secrets Manager secret containing production DB credentials"
+  value       = module.rds_production.db_secret_arn
 }
 
-output "db_subnet_group_name" {
-  description = "Name of the DB subnet group"
-  value       = module.rds.db_subnet_group_name
+output "production_db_secret_name" {
+  description = "Name of the Secrets Manager secret containing production DB credentials"
+  value       = module.rds_production.db_secret_name
 }
 
-# Secrets Manager Outputs
-
-output "db_secret_arn" {
-  description = "ARN of the Secrets Manager secret containing DB credentials"
-  value       = module.rds.db_secret_arn
+output "production_monitoring_role_arn" {
+  description = "ARN of the IAM role for enhanced monitoring (production)"
+  value       = module.rds_production.monitoring_role_arn
 }
 
-output "db_secret_name" {
-  description = "Name of the Secrets Manager secret containing DB credentials"
-  value       = module.rds.db_secret_name
+# =============================================================================
+# RDS Instance Outputs - Development Environment
+# =============================================================================
+
+output "development_db_instance_id" {
+  description = "ID of the development RDS instance"
+  value       = module.rds_development.db_instance_id
 }
 
-# Monitoring Outputs
+output "development_db_instance_arn" {
+  description = "ARN of the development RDS instance"
+  value       = module.rds_development.db_instance_arn
+}
 
-output "monitoring_role_arn" {
-  description = "ARN of the IAM role for enhanced monitoring"
-  value       = module.rds.monitoring_role_arn
+output "development_db_instance_identifier" {
+  description = "Identifier of the development RDS instance"
+  value       = module.rds_development.db_instance_identifier
+}
+
+output "development_db_instance_resource_id" {
+  description = "Resource ID of the development RDS instance (used for IAM auth policies)"
+  value       = module.rds_development.db_instance_resource_id
+}
+
+output "development_db_instance_endpoint" {
+  description = "Connection endpoint for the development RDS instance"
+  value       = module.rds_development.db_instance_endpoint
+}
+
+output "development_db_instance_address" {
+  description = "Hostname of the development RDS instance"
+  value       = module.rds_development.db_instance_address
+}
+
+output "development_db_instance_port" {
+  description = "Port of the development RDS instance"
+  value       = module.rds_development.db_instance_port
+}
+
+output "development_db_name" {
+  description = "Name of the development database"
+  value       = module.rds_development.db_name
+}
+
+output "development_security_group_id" {
+  description = "ID of the development RDS security group"
+  value       = module.rds_development.security_group_id
+}
+
+output "development_db_subnet_group_name" {
+  description = "Name of the development DB subnet group"
+  value       = module.rds_development.db_subnet_group_name
+}
+
+output "development_db_secret_arn" {
+  description = "ARN of the Secrets Manager secret containing development DB credentials"
+  value       = module.rds_development.db_secret_arn
+}
+
+output "development_db_secret_name" {
+  description = "Name of the Secrets Manager secret containing development DB credentials"
+  value       = module.rds_development.db_secret_name
+}
+
+output "development_monitoring_role_arn" {
+  description = "ARN of the IAM role for enhanced monitoring (development)"
+  value       = module.rds_development.monitoring_role_arn
 }

@@ -69,44 +69,10 @@ func TestTerraformPlan(t *testing.T) {
 	terraform.Init(t, terraformOptions)
 	planOutput := terraform.Plan(t, terraformOptions)
 
-	assert.Contains(t, planOutput, "aws_rds_cluster.main")
-	assert.Contains(t, planOutput, "aws_rds_cluster_instance.main")
+	assert.Contains(t, planOutput, "aws_db_instance.main")
 	assert.Contains(t, planOutput, "aws_security_group.rds")
 	assert.Contains(t, planOutput, "aws_db_subnet_group.main")
 	assert.Contains(t, planOutput, "aws_secretsmanager_secret.db_password")
-}
-
-// TestTerraformPlanServerlessV2 tests Serverless v2 configuration
-func TestTerraformPlanServerlessV2(t *testing.T) {
-	t.Parallel()
-
-	moduleDir := filepath.Join("..", "aws-rds")
-
-	terraformOptions := &terraform.Options{
-		TerraformDir:    moduleDir,
-		TerraformBinary: "terraform",
-		Vars: map[string]interface{}{
-			"vpc_id":                     "vpc-12345678",
-			"subnet_ids":                 []string{"subnet-11111111", "subnet-22222222"},
-			"allowed_cidr_blocks":        []string{"10.0.0.0/16"},
-			"project_name":               "terratest-serverless",
-			"environment":                "test",
-			"db_name":                    "testdb",
-			"db_username":                "testuser",
-			"serverless_v2":              true,
-			"serverless_v2_min_capacity": 0.5,
-			"serverless_v2_max_capacity": 8,
-			"skip_final_snapshot":        true,
-			"deletion_protection":        false,
-		},
-		PlanFilePath: filepath.Join(t.TempDir(), "tfplan"),
-	}
-
-	terraform.Init(t, terraformOptions)
-	planOutput := terraform.Plan(t, terraformOptions)
-
-	assert.Contains(t, planOutput, "serverlessv2_scaling_configuration")
-	assert.Contains(t, planOutput, "db.serverless")
 }
 
 // TestTerraformPlanWithMonitoringDisabled tests that monitoring role is not created when disabled
@@ -139,8 +105,8 @@ func TestTerraformPlanWithMonitoringDisabled(t *testing.T) {
 	assert.NotContains(t, planOutput, "aws_iam_role.rds_monitoring[0]")
 }
 
-// TestTerraformPlanMultipleInstances tests multiple instance configuration
-func TestTerraformPlanMultipleInstances(t *testing.T) {
+// TestTerraformPlanWithMultiAZ tests Multi-AZ configuration
+func TestTerraformPlanWithMultiAZ(t *testing.T) {
 	t.Parallel()
 
 	moduleDir := filepath.Join("..", "aws-rds")
@@ -152,11 +118,11 @@ func TestTerraformPlanMultipleInstances(t *testing.T) {
 			"vpc_id":              "vpc-12345678",
 			"subnet_ids":          []string{"subnet-11111111", "subnet-22222222"},
 			"allowed_cidr_blocks": []string{"10.0.0.0/16"},
-			"project_name":        "terratest-multi",
+			"project_name":        "terratest-multiaz",
 			"environment":         "test",
 			"db_name":             "testdb",
 			"db_username":         "testuser",
-			"instance_count":      3,
+			"multi_az":            true,
 			"skip_final_snapshot": true,
 			"deletion_protection": false,
 		},
@@ -166,9 +132,44 @@ func TestTerraformPlanMultipleInstances(t *testing.T) {
 	terraform.Init(t, terraformOptions)
 	planOutput := terraform.Plan(t, terraformOptions)
 
-	assert.Contains(t, planOutput, "aws_rds_cluster_instance.main[0]")
-	assert.Contains(t, planOutput, "aws_rds_cluster_instance.main[1]")
-	assert.Contains(t, planOutput, "aws_rds_cluster_instance.main[2]")
+	assert.Contains(t, planOutput, "multi_az")
+	assert.Contains(t, planOutput, "true")
+}
+
+// TestTerraformPlanFreeTier tests Free Tier eligible configuration
+func TestTerraformPlanFreeTier(t *testing.T) {
+	t.Parallel()
+
+	moduleDir := filepath.Join("..", "aws-rds")
+
+	terraformOptions := &terraform.Options{
+		TerraformDir:    moduleDir,
+		TerraformBinary: "terraform",
+		Vars: map[string]interface{}{
+			"vpc_id":                            "vpc-12345678",
+			"subnet_ids":                        []string{"subnet-11111111", "subnet-22222222"},
+			"allowed_cidr_blocks":               []string{"10.0.0.0/16"},
+			"project_name":                      "terratest-freetier",
+			"environment":                       "test",
+			"db_name":                           "testdb",
+			"db_username":                       "testuser",
+			"db_instance_class":                 "db.t3.micro",
+			"allocated_storage":                 20,
+			"multi_az":                          false,
+			"performance_insights_enabled":      false,
+			"monitoring_interval":               0,
+			"enabled_cloudwatch_logs_exports":   []string{},
+			"skip_final_snapshot":               true,
+			"deletion_protection":               false,
+		},
+		PlanFilePath: filepath.Join(t.TempDir(), "tfplan"),
+	}
+
+	terraform.Init(t, terraformOptions)
+	planOutput := terraform.Plan(t, terraformOptions)
+
+	assert.Contains(t, planOutput, "db.t3.micro")
+	assert.Contains(t, planOutput, "allocated_storage")
 }
 
 // setupVPC creates VPC infrastructure and returns terraform options and cleanup function
@@ -196,46 +197,49 @@ func setupVPC(t *testing.T, uniqueID string) (*terraform.Options, func()) {
 	return vpcOptions, cleanup
 }
 
-// setupAurora creates Aurora cluster and returns terraform options and cleanup function
-func setupAurora(t *testing.T, uniqueID, vpcID string, subnetIDs []string, vpcCIDR string) (*terraform.Options, func()) {
+// setupRDS creates RDS instance and returns terraform options and cleanup function
+func setupRDS(t *testing.T, uniqueID, vpcID string, subnetIDs []string, vpcCIDR string) (*terraform.Options, func()) {
 	t.Helper()
 
 	moduleDir := filepath.Join("..", "aws-rds")
 	projectName := fmt.Sprintf("tt-%s", uniqueID)
 
-	auroraOptions := &terraform.Options{
+	rdsOptions := &terraform.Options{
 		TerraformDir:    moduleDir,
 		TerraformBinary: "terraform",
 		Vars: map[string]interface{}{
-			"vpc_id":                              vpcID,
-			"subnet_ids":                          subnetIDs,
-			"allowed_cidr_blocks":                 []string{vpcCIDR},
-			"project_name":                        projectName,
-			"environment":                         "test",
-			"db_name":                             "testdb",
-			"db_username":                         "testuser",
-			"db_instance_class":                   "db.r6g.large",
-			"instance_count":                      1,
-			"skip_final_snapshot":                 true,
-			"deletion_protection":                 false,
-			"monitoring_interval":                 0,
-			"backup_retention_period":             1,
+			"vpc_id":                            vpcID,
+			"subnet_ids":                        subnetIDs,
+			"allowed_cidr_blocks":               []string{vpcCIDR},
+			"project_name":                      projectName,
+			"environment":                       "test",
+			"db_name":                           "testdb",
+			"db_username":                       "testuser",
+			"db_instance_class":                 "db.t3.micro",
+			"allocated_storage":                 20,
+			"multi_az":                          false,
+			"skip_final_snapshot":               true,
+			"deletion_protection":               false,
+			"monitoring_interval":               0,
+			"performance_insights_enabled":      false,
+			"backup_retention_period":           1,
 			"iam_database_authentication_enabled": true,
+			"enabled_cloudwatch_logs_exports":   []string{},
 		},
 	}
 
-	terraform.InitAndApply(t, auroraOptions)
+	terraform.InitAndApply(t, rdsOptions)
 
 	cleanup := func() {
-		t.Log("Destroying Aurora infrastructure...")
-		terraform.Destroy(t, auroraOptions)
+		t.Log("Destroying RDS infrastructure...")
+		terraform.Destroy(t, rdsOptions)
 	}
 
-	return auroraOptions, cleanup
+	return rdsOptions, cleanup
 }
 
-// TestAuroraIntegration performs a full integration test creating Aurora and validating it
-func TestAuroraIntegration(t *testing.T) {
+// TestRDSIntegration performs a full integration test creating RDS and validating it
+func TestRDSIntegration(t *testing.T) {
 	if os.Getenv("SKIP_INTEGRATION_TESTS") != "" {
 		t.Skip("Skipping integration test (SKIP_INTEGRATION_TESTS is set)")
 	}
@@ -254,15 +258,15 @@ func TestAuroraIntegration(t *testing.T) {
 
 	t.Logf("VPC created: %s with subnets: %v", vpcID, subnetIDs)
 
-	// Setup Aurora (uses private subnets)
-	t.Log("Setting up Aurora infrastructure...")
-	auroraOptions, cleanupAurora := setupAurora(t, uniqueID, vpcID, subnetIDs, vpcCIDR)
-	defer cleanupAurora()
+	// Setup RDS
+	t.Log("Setting up RDS infrastructure...")
+	rdsOptions, cleanupRDS := setupRDS(t, uniqueID, vpcID, subnetIDs, vpcCIDR)
+	defer cleanupRDS()
 
-	clusterEndpoint := terraform.Output(t, auroraOptions, "cluster_endpoint")
-	secretARN := terraform.Output(t, auroraOptions, "db_secret_arn")
+	dbEndpoint := terraform.Output(t, rdsOptions, "db_instance_endpoint")
+	secretARN := terraform.Output(t, rdsOptions, "db_secret_arn")
 
-	t.Logf("Aurora cluster created: %s", clusterEndpoint)
+	t.Logf("RDS instance created: %s", dbEndpoint)
 
 	// Load AWS config for API calls
 	cfg, err := config.LoadDefaultConfig(ctx)
@@ -271,40 +275,40 @@ func TestAuroraIntegration(t *testing.T) {
 	// ========== Validation Tests ==========
 
 	t.Run("ValidateOutputs", func(t *testing.T) {
-		clusterID := terraform.Output(t, auroraOptions, "cluster_id")
-		assert.NotEmpty(t, clusterID, "Cluster ID should not be empty")
+		instanceID := terraform.Output(t, rdsOptions, "db_instance_id")
+		assert.NotEmpty(t, instanceID, "Instance ID should not be empty")
 
-		endpoint := terraform.Output(t, auroraOptions, "cluster_endpoint")
-		assert.NotEmpty(t, endpoint, "Cluster endpoint should not be empty")
+		endpoint := terraform.Output(t, rdsOptions, "db_instance_endpoint")
+		assert.NotEmpty(t, endpoint, "Instance endpoint should not be empty")
 
-		readerEndpoint := terraform.Output(t, auroraOptions, "cluster_reader_endpoint")
-		assert.NotEmpty(t, readerEndpoint, "Reader endpoint should not be empty")
+		address := terraform.Output(t, rdsOptions, "db_instance_address")
+		assert.NotEmpty(t, address, "Instance address should not be empty")
 
-		clusterPort := terraform.Output(t, auroraOptions, "cluster_port")
-		assert.Equal(t, "5432", clusterPort, "Cluster port should be 5432")
+		port := terraform.Output(t, rdsOptions, "db_instance_port")
+		assert.Equal(t, "5432", port, "Instance port should be 5432")
 
-		secret := terraform.Output(t, auroraOptions, "db_secret_arn")
+		secret := terraform.Output(t, rdsOptions, "db_secret_arn")
 		assert.NotEmpty(t, secret, "Secret ARN should not be empty")
 
-		sgID := terraform.Output(t, auroraOptions, "security_group_id")
+		sgID := terraform.Output(t, rdsOptions, "security_group_id")
 		assert.NotEmpty(t, sgID, "Security group ID should not be empty")
 	})
 
 	t.Run("ValidateAWSResources", func(t *testing.T) {
-		clusterIdentifier := terraform.Output(t, auroraOptions, "cluster_identifier")
+		dbIdentifier := terraform.Output(t, rdsOptions, "db_instance_identifier")
 
 		rdsClient := rds.NewFromConfig(cfg)
-		describeOutput, err := rdsClient.DescribeDBClusters(ctx, &rds.DescribeDBClustersInput{
-			DBClusterIdentifier: &clusterIdentifier,
+		describeOutput, err := rdsClient.DescribeDBInstances(ctx, &rds.DescribeDBInstancesInput{
+			DBInstanceIdentifier: &dbIdentifier,
 		})
-		require.NoError(t, err, "Failed to describe Aurora cluster")
-		require.Len(t, describeOutput.DBClusters, 1, "Should have exactly one cluster")
+		require.NoError(t, err, "Failed to describe RDS instance")
+		require.Len(t, describeOutput.DBInstances, 1, "Should have exactly one instance")
 
-		cluster := describeOutput.DBClusters[0]
-		assert.Equal(t, "aurora-postgresql", *cluster.Engine, "Engine should be aurora-postgresql")
-		assert.True(t, *cluster.StorageEncrypted, "Storage should be encrypted")
-		assert.Equal(t, "testdb", *cluster.DatabaseName, "DB name should match")
-		assert.True(t, *cluster.IAMDatabaseAuthenticationEnabled, "IAM auth should be enabled")
+		instance := describeOutput.DBInstances[0]
+		assert.Equal(t, "postgres", *instance.Engine, "Engine should be postgres")
+		assert.True(t, *instance.StorageEncrypted, "Storage should be encrypted")
+		assert.Equal(t, "testdb", *instance.DBName, "DB name should match")
+		assert.True(t, *instance.IAMDatabaseAuthenticationEnabled, "IAM auth should be enabled")
 
 		smClient := secretsmanager.NewFromConfig(cfg)
 		secretOutput, err := smClient.DescribeSecret(ctx, &secretsmanager.DescribeSecretInput{
