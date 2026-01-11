@@ -23,7 +23,8 @@ func TestTerraformValidate(t *testing.T) {
 	moduleDir := filepath.Join("..", "aws-rds")
 
 	terraformOptions := terraform.WithDefaultRetryableErrors(t, &terraform.Options{
-		TerraformDir: moduleDir,
+		TerraformDir:    moduleDir,
+		TerraformBinary: "terraform",
 	})
 
 	terraform.Init(t, terraformOptions)
@@ -37,7 +38,8 @@ func TestTerraformPlan(t *testing.T) {
 	moduleDir := filepath.Join("..", "aws-rds")
 
 	terraformOptions := terraform.WithDefaultRetryableErrors(t, &terraform.Options{
-		TerraformDir: moduleDir,
+		TerraformDir:    moduleDir,
+		TerraformBinary: "terraform",
 		Vars: map[string]interface{}{
 			"vpc_id":              "vpc-12345678",
 			"subnet_ids":          []string{"subnet-11111111", "subnet-22222222"},
@@ -68,7 +70,8 @@ func TestTerraformPlanWithMultiAZ(t *testing.T) {
 	moduleDir := filepath.Join("..", "aws-rds")
 
 	terraformOptions := terraform.WithDefaultRetryableErrors(t, &terraform.Options{
-		TerraformDir: moduleDir,
+		TerraformDir:    moduleDir,
+		TerraformBinary: "terraform",
 		Vars: map[string]interface{}{
 			"vpc_id":              "vpc-12345678",
 			"subnet_ids":          []string{"subnet-11111111", "subnet-22222222"},
@@ -103,7 +106,8 @@ func TestTerraformPlanWithMonitoringDisabled(t *testing.T) {
 	moduleDir := filepath.Join("..", "aws-rds")
 
 	terraformOptions := terraform.WithDefaultRetryableErrors(t, &terraform.Options{
-		TerraformDir: moduleDir,
+		TerraformDir:    moduleDir,
+		TerraformBinary: "terraform",
 		Vars: map[string]interface{}{
 			"vpc_id":              "vpc-12345678",
 			"subnet_ids":          []string{"subnet-11111111", "subnet-22222222"},
@@ -132,7 +136,8 @@ func setupVPC(t *testing.T, uniqueID string) (*terraform.Options, func()) {
 	vpcDir := filepath.Join(".", "fixtures", "vpc")
 
 	vpcOptions := terraform.WithDefaultRetryableErrors(t, &terraform.Options{
-		TerraformDir: vpcDir,
+		TerraformDir:    vpcDir,
+		TerraformBinary: "terraform",
 		Vars: map[string]interface{}{
 			"name_prefix": fmt.Sprintf("terratest-%s", uniqueID),
 			"vpc_cidr":    "10.0.0.0/16",
@@ -180,7 +185,8 @@ func TestRDSIntegration(t *testing.T) {
 	projectName := fmt.Sprintf("tt-%s", uniqueID)
 
 	rdsOptions := terraform.WithDefaultRetryableErrors(t, &terraform.Options{
-		TerraformDir: moduleDir,
+		TerraformDir:    moduleDir,
+		TerraformBinary: "terraform",
 		Vars: map[string]interface{}{
 			"vpc_id":                  vpcID,
 			"subnet_ids":              subnetIDs,
@@ -278,7 +284,8 @@ func TestRDSWithCustomIdentifier(t *testing.T) {
 	customIdentifier := fmt.Sprintf("custom-db-%s", uniqueID)
 
 	rdsOptions := terraform.WithDefaultRetryableErrors(t, &terraform.Options{
-		TerraformDir: moduleDir,
+		TerraformDir:    moduleDir,
+		TerraformBinary: "terraform",
 		Vars: map[string]interface{}{
 			"vpc_id":                  vpcID,
 			"subnet_ids":              subnetIDs,
