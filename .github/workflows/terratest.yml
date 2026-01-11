@@ -1,0 +1,72 @@
+name: Terratest
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: us-east-1
+  GO_VERSION: "1.21"
+  TF_VERSION: "1.7.0"
+  MANAGEMENT_ACCOUNT_ROLE: arn:aws:iam::339854338327:role/github-actions-role
+  TEST_ACCOUNT_ROLE: arn:aws:iam::363786540658:role/OrganizationAccountAccessRole
+
+jobs:
+  terratest:
+    name: Terratest
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: test/go.sum
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - name: Configure AWS Credentials (Management Account)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.MANAGEMENT_ACCOUNT_ROLE }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: GitHubActions
+
+      - name: Verify Management Account
+        run: aws sts get-caller-identity
+
+      - name: Assume Test Account Role
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.TEST_ACCOUNT_ROLE }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-chaining: true
+          role-skip-session-tagging: true
+
+      - name: Verify AWS Identity
+        run: aws sts get-caller-identity
+
+      - name: Download Go Modules
+        working-directory: test
+        run: go mod download
+
+      - name: Run Terratest
+        working-directory: test
+        run: go test -v -timeout 55m ./...
