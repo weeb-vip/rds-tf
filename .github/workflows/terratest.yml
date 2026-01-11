@@ -40,13 +40,18 @@ jobs:
         with:
           role-to-assume: ${{ env.MANAGEMENT_ACCOUNT_ROLE }}
           aws-region: ${{ env.AWS_REGION }}
+          role-session-name: GitHubActions
+
+      - name: Verify Management Account
+        run: aws sts get-caller-identity
 
       - name: Assume Test Account Role
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ env.TEST_ACCOUNT_ROLE }}
-          role-chaining: true
           aws-region: ${{ env.AWS_REGION }}
+          role-chaining: true
+          role-skip-session-tagging: true
 
       - name: Verify AWS Identity
         run: aws sts get-caller-identity
