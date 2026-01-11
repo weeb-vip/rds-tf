@@ -3,6 +3,7 @@ package test
 import (
 	"context"
 	"fmt"
+	"math/rand"
 	"os"
 	"path/filepath"
 	"strings"
@@ -21,6 +22,17 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+// generateUniqueID creates a random string for resource naming to prevent collisions
+func generateUniqueID() string {
+	rand.Seed(time.Now().UnixNano())
+	const chars = "abcdefghijklmnopqrstuvwxyz0123456789"
+	result := make([]byte, 8)
+	for i := range result {
+		result[i] = chars[rand.Intn(len(chars))]
+	}
+	return string(result)
+}
 
 // TestTerraformValidate validates the Terraform configuration syntax
 func TestTerraformValidate(t *testing.T) {
@@ -347,7 +359,7 @@ func TestAuroraIntegration(t *testing.T) {
 		t.Skip("Skipping integration test (SKIP_INTEGRATION_TESTS is set)")
 	}
 
-	uniqueID := fmt.Sprintf("%d", time.Now().Unix())
+	uniqueID := generateUniqueID()
 
 	t.Log("Setting up VPC infrastructure...")
 	vpcOptions, cleanupVPC := setupVPC(t, uniqueID)
@@ -419,7 +431,7 @@ func TestAuroraConnectivity(t *testing.T) {
 		t.Skip("Skipping integration test (SKIP_INTEGRATION_TESTS is set)")
 	}
 
-	uniqueID := fmt.Sprintf("%d", time.Now().Unix())
+	uniqueID := generateUniqueID()
 	ctx := context.Background()
 
 	// Setup VPC
@@ -429,11 +441,12 @@ func TestAuroraConnectivity(t *testing.T) {
 
 	vpcID := terraform.Output(t, vpcOptions, "vpc_id")
 	subnetIDs := terraform.OutputList(t, vpcOptions, "subnet_ids")
+	publicSubnetID := terraform.Output(t, vpcOptions, "public_subnet_id")
 	vpcCIDR := terraform.Output(t, vpcOptions, "vpc_cidr")
 
 	t.Logf("VPC created: %s", vpcID)
 
-	// Setup Aurora
+	// Setup Aurora (uses private subnets)
 	t.Log("Setting up Aurora infrastructure...")
 	auroraOptions, cleanupAurora := setupAurora(t, uniqueID, vpcID, subnetIDs, vpcCIDR)
 	defer cleanupAurora()
@@ -445,9 +458,9 @@ func TestAuroraConnectivity(t *testing.T) {
 
 	t.Logf("Aurora cluster created: %s", clusterEndpoint)
 
-	// Setup EC2
+	// Setup EC2 (uses public subnet for SSM connectivity)
 	t.Log("Setting up EC2 test instance...")
-	ec2Options, cleanupEC2 := setupEC2(t, uniqueID, vpcID, subnetIDs[0], clusterResourceID, "testuser")
+	ec2Options, cleanupEC2 := setupEC2(t, uniqueID, vpcID, publicSubnetID, clusterResourceID, "testuser")
 	defer cleanupEC2()
 
 	instanceID := terraform.Output(t, ec2Options, "instance_id")
