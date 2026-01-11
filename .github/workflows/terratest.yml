@@ -1,0 +1,60 @@
+name: Terratest
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: us-east-1
+  GO_VERSION: "1.21"
+  MANAGEMENT_ACCOUNT_ROLE: arn:aws:iam::339854338327:role/github-actions-role
+  TEST_ACCOUNT_ROLE: arn:aws:iam::363786540658:role/OrganizationAccountAccessRole
+
+jobs:
+  terratest:
+    name: Terratest
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: test/go.sum
+
+      - name: Configure AWS Credentials (Management Account)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.MANAGEMENT_ACCOUNT_ROLE }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Assume Test Account Role
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.TEST_ACCOUNT_ROLE }}
+          role-chaining: true
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Verify AWS Identity
+        run: aws sts get-caller-identity
+
+      - name: Download Go Modules
+        working-directory: test
+        run: go mod download
+
+      - name: Run Terratest
+        working-directory: test
+        run: go test -v -timeout 25m ./...

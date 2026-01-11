@@ -14,19 +14,13 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 5.0"
     }
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.0"
+    }
   }
 }
 
 provider "aws" {
   region = "us-east-1"
-}
-
-# Remote state for VPC
-data "terraform_remote_state" "vpc" {
-  backend = "s3"
-  config = {
-    bucket = "weeb-vip-terraform-state"
-    key    = "vpc-tf/terraform.tfstate"
-    region = "us-east-1"
-  }
 }
