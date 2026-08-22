@@ -1,0 +1,53 @@
+# Tags releases from conventional commit subjects.
+#
+# This module is consumed by ref -- terraform-storage pins
+# `github.com/weeb-vip/rds-tf//aws-rds?ref=<tag>` -- so without tags callers
+# have nothing to pin to and end up tracking main, which means an unrelated
+# change to this repository can alter what they plan.
+#
+# Deliberately no changelog or version-bump commit: there is no package.json to
+# bump, and committing back to main would need the workflow to push past branch
+# protection. The GitHub release notes are the changelog.
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        # semantic-release works out the next version from the commits since the
+        # last tag, so it needs the whole history rather than a shallow clone.
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # Run straight from npx rather than adding a package.json to a terraform
+      # repository purely to hold devDependencies.
+      - name: Semantic Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          npx --yes \
+            -p semantic-release@24 \
+            -p @semantic-release/commit-analyzer \
+            -p @semantic-release/release-notes-generator \
+            -p @semantic-release/github \
+            semantic-release
