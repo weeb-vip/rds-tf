@@ -10,6 +10,36 @@ variable "subnet_ids" {
   type        = list(string)
 }
 
+variable "publicly_accessible" {
+  description = <<-EOT
+    Give the instance a public endpoint.
+
+    Off by default, and it should stay off wherever the client can reach the VPC
+    privately. It exists for the case where the client cannot: a cluster running
+    outside AWS with no VPN or Direct Connect has no route to a private subnet,
+    and the instance is simply unreachable.
+
+    Turning this on makes allowed_cidr_blocks the only thing standing between the
+    database and the internet, so it must be a real allow-list -- never
+    0.0.0.0/0 -- and the subnet_ids must be public ones, since a public endpoint
+    needs a route to an internet gateway to be reachable.
+  EOT
+  type        = bool
+  default     = false
+}
+
+variable "force_ssl" {
+  description = <<-EOT
+    Reject connections that are not using TLS.
+
+    Postgres on RDS accepts plaintext connections by default. That is a
+    reasonable default inside a VPC and an unreasonable one on a public
+    endpoint, so this defaults to on.
+  EOT
+  type        = bool
+  default     = true
+}
+
 variable "allowed_cidr_blocks" {
   description = "List of CIDR blocks allowed to access the RDS instance"
   type        = list(string)

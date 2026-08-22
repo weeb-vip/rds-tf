@@ -31,6 +31,36 @@ resource "aws_security_group" "rds" {
 }
 
 # DB Subnet Group
+# Postgres on RDS accepts plaintext connections unless told otherwise. Inside a
+# VPC that is a defensible default; on a public endpoint it is not, and this
+# module can now create one. Setting it here rather than at the call site means
+# a caller cannot enable public access and forget the other half.
+resource "aws_db_parameter_group" "main" {
+  name_prefix = "${var.project_name}-pg-"
+  family      = "postgres${split(".", var.db_engine_version)[0]}"
+  description = "Parameter group for ${var.project_name}"
+
+  dynamic "parameter" {
+    for_each = var.force_ssl ? [1] : []
+    content {
+      name  = "rds.force_ssl"
+      value = "1"
+    }
+  }
+
+  lifecycle {
+    create_before_destroy = true
+  }
+
+  tags = merge(
+    {
+      Name        = "${var.project_name}-pg"
+      Environment = var.environment
+    },
+    var.tags
+  )
+}
+
 resource "aws_db_subnet_group" "main" {
   name        = "${var.project_name}-db-subnet-group"
   description = "Database subnet group for ${var.project_name}"
@@ -101,8 +131,9 @@ resource "aws_db_instance" "main" {
   port     = 5432
 
   db_subnet_group_name   = aws_db_subnet_group.main.name
+  parameter_group_name   = aws_db_parameter_group.main.name
   vpc_security_group_ids = [aws_security_group.rds.id]
-  publicly_accessible    = false
+  publicly_accessible    = var.publicly_accessible
 
   multi_az = var.multi_az
 
