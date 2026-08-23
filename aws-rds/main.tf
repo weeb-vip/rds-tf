@@ -151,8 +151,10 @@ resource "aws_db_instance" "main" {
   auto_minor_version_upgrade = var.auto_minor_version_upgrade
 
   performance_insights_enabled = var.performance_insights_enabled
-  monitoring_interval          = var.monitoring_interval
-  monitoring_role_arn          = var.monitoring_interval > 0 ? aws_iam_role.rds_monitoring[0].arn : null
+  # Only meaningful when the feature is on, and 7 days is the free tier.
+  performance_insights_retention_period = var.performance_insights_enabled ? var.performance_insights_retention_period : null
+  monitoring_interval                   = var.monitoring_interval
+  monitoring_role_arn                   = var.monitoring_interval > 0 ? aws_iam_role.rds_monitoring[0].arn : null
 
   enabled_cloudwatch_logs_exports = var.enabled_cloudwatch_logs_exports
 

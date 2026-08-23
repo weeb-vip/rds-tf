@@ -182,9 +182,38 @@ variable "enabled_cloudwatch_logs_exports" {
 # Monitoring
 
 variable "performance_insights_enabled" {
-  description = "Enable Performance Insights (not available on db.t2/t3.micro)"
+  description = <<-EOT
+    Enable Performance Insights.
+
+    The note this description used to carry -- that it is unavailable on micro
+    instance classes -- is not true, at least not any more. The API is the
+    authority and says otherwise:
+
+      aws rds describe-orderable-db-instance-options --engine postgres \
+        --query 'OrderableDBInstanceOptions[?DBInstanceClass==`db.t4g.micro`].SupportsPerformanceInsights'
+      True
+
+    Worth checking for the class in question rather than trusting either the old
+    note or this one, since support has evidently changed once already.
+  EOT
   type        = bool
   default     = false
+}
+
+variable "performance_insights_retention_period" {
+  description = <<-EOT
+    Days of Performance Insights history to keep. 7 is free; anything longer is
+    billed per vCPU-month.
+
+    Exposed because it is the entire cost of the feature. Enabling Performance
+    Insights costs nothing at 7 days, so the flag above is safe to turn on
+    without thought -- but the retention period is not, and leaving it implicit
+    means the only way to find out is the bill.
+
+    Valid values are 7, 731 (two years), or any multiple of 31 up to 731.
+  EOT
+  type        = number
+  default     = 7
 }
 
 variable "monitoring_interval" {
