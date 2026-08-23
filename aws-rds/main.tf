@@ -150,6 +150,8 @@ resource "aws_db_instance" "main" {
 
   auto_minor_version_upgrade = var.auto_minor_version_upgrade
 
+  apply_immediately = var.apply_immediately
+
   performance_insights_enabled = var.performance_insights_enabled
   monitoring_interval          = var.monitoring_interval
   monitoring_role_arn          = var.monitoring_interval > 0 ? aws_iam_role.rds_monitoring[0].arn : null
