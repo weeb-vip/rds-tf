@@ -150,6 +150,8 @@ resource "aws_db_instance" "main" {
 
   auto_minor_version_upgrade = var.auto_minor_version_upgrade
 
+  apply_immediately = var.apply_immediately
+
   performance_insights_enabled = var.performance_insights_enabled
   # Only meaningful when the feature is on, and 7 days is the free tier.
   performance_insights_retention_period = var.performance_insights_enabled ? var.performance_insights_retention_period : null

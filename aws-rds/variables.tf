@@ -159,6 +159,28 @@ variable "backup_window" {
   default     = "03:00-04:00"
 }
 
+variable "apply_immediately" {
+  description = <<-EOT
+    Whether modifications take effect at once instead of waiting for the next
+    maintenance window.
+
+    Left false by default because that is the safe direction: several changes
+    here interrupt the database, and a resize landing the moment someone runs
+    apply is rarely what was intended. With it false, RDS records the change as
+    a pending modification and the instance keeps running as it was, which is
+    why an applied plan can leave the console still showing the old value.
+
+    Set it true when the change is the point and waiting is the problem -- a
+    resize away from an instance that is already failing. Know which kind of
+    change it is first. Storage type and allocated storage apply online with no
+    interruption; an instance class change restarts the database, and with
+    multi_az false there is no standby to fail over to, so that restart is
+    downtime.
+  EOT
+  type        = bool
+  default     = false
+}
+
 variable "maintenance_window" {
   description = "Weekly time range for maintenance (UTC)"
   type        = string
