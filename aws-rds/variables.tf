@@ -187,6 +187,27 @@ variable "maintenance_window" {
   default     = "Mon:04:00-Mon:05:00"
 }
 
+variable "allow_major_version_upgrade" {
+  description = <<-EOT
+    Whether a change to db_engine_version may cross a major version.
+
+    RDS refuses a major upgrade unless this is set, and the refusal comes from
+    the API at apply time rather than from the plan -- so without it a version
+    bump looks fine right up until it fails.
+
+    Left false by default because a major upgrade is not a routine change. It
+    runs pg_upgrade in place, which means real downtime rather than the seconds
+    a restart costs, and it is not reversible: the way back is a restore from
+    the snapshot RDS takes beforehand, not a second version change.
+
+    The parameter group follows automatically -- family is derived from the
+    major in db_engine_version -- so this variable and the version are the only
+    two things a caller needs to change.
+  EOT
+  type        = bool
+  default     = false
+}
+
 variable "auto_minor_version_upgrade" {
   description = "Enable automatic minor version upgrades"
   type        = bool
